@@ -1,0 +1,37 @@
+name: Independent library backup
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: independent-library-backup
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Copy records and media in resumable batches
+        env:
+          BACKUP_FUNCTION_URL: ${{ secrets.BACKUP_FUNCTION_URL }}
+          BACKUP_SCHEDULER_TOKEN: ${{ secrets.BACKUP_SCHEDULER_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_FUNCTION_URL" || { echo 'Missing backup endpoint secret'; exit 1; }
+          test -n "$BACKUP_SCHEDULER_TOKEN" || { echo 'Missing backup scheduler secret'; exit 1; }
+          end=$((SECONDS + 2700))
+          while (( SECONDS < end )); do
+            code=$(curl --silent --show-error --max-time 120 --output /tmp/backup-response.json --write-out '%{http_code}' \
+              -X POST "$BACKUP_FUNCTION_URL" \
+              -H "Authorization: Bearer $BACKUP_SCHEDULER_TOKEN" \
+              -H 'Content-Type: application/json' --data '{"action":"sync"}')
+            if [[ "$code" != 200 ]]; then
+              echo "Backup stopped (HTTP $code); saved progress will be resumed. Inspect the endpoint as an administrator."
+              exit 1
+            fi
+            jq '{table,processed,copiedMedia,cycleComplete}' /tmp/backup-response.json
+            if jq -e '.cycleComplete == true' /tmp/backup-response.json >/dev/null; then exit 0; fi
+          done
+          echo 'Time budget reached; next run resumes from saved progress.'

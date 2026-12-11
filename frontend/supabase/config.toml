@@ -1,0 +1,10 @@
+project_id = "ipjtojzuyuquyelsewbw"
+
+[functions.import-members]
+verify_jwt = false
+
+[functions.import-books]
+verify_jwt = false
+
+[functions.sync-wordpress-articles]
+verify_jwt = false
