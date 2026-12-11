@@ -59,3 +59,8 @@ tarsius
 
 .env
 .htaccess
+bulian (4).sql
+
+frontend/node_modules/
+frontend/dist/
+portal/
